@@ -6,7 +6,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#F5F5F1",
-  "theme_color": "#0A34F5",
+  "theme_color": "#C8F169",
   "lang": "ru",
   "icons": [
     { "src": "__PWA_ICON__", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
