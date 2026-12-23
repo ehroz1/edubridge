@@ -234,6 +234,10 @@ function renderSlide(ctx, slide, index, slides, tpl, opts = {}) {
   let placeDef = null;
   let bgColorVal = null;
   RICH_BG = null;
+  // новогоднее оформление: тема карусели и показан ли на слайде сам декор
+  const season = def.season && SEASONS[look.season] ? Object.assign({ id: look.season }, SEASONS[look.season]) : null;
+  if (season) elements.add('season');
+  const deco = Boolean(season) && !hidden.has('season');
   const warnings = [];
   const slots = [];
   const warn = msg => { if (!warnings.includes(msg)) warnings.push(msg); };
@@ -246,7 +250,9 @@ function renderSlide(ctx, slide, index, slides, tpl, opts = {}) {
     ordinal: slides.slice(0, index).filter(s => s.kind === slide.kind).length,
     rubric: tpl ? tpl.rubric : null,
     exporting: Boolean(opts.exporting),
-    warnings, slots, flags,
+    warnings, slots, flags, season, deco,
+    topY: 80 + (deco ? season.top : 0),
+    footGap: deco ? season.foot : 0,
     media: mediaAt,
     t(role, st) {
       const tn = slide.tune && slide.tune[role];
@@ -337,7 +343,7 @@ function renderSlide(ctx, slide, index, slides, tpl, opts = {}) {
     },
     /* Тема фона обложки: по макету (def.bg) или выбранная в «Оформлении». Заливает фон. */
     cover(fallback) {
-      const key = SURFACES[look.bg] && def.bg ? look.bg : (def.bg || fallback || 'paper');
+      const key = SURFACES[look.bg] && def.bg ? look.bg : ((season && season.quote) || def.bg || fallback || 'paper');
       const th = SURFACES[key];
       fillRect(ctx, 0, 0, src.w, src.h, th.bg);
       env.bgColor = th.bg;
@@ -674,20 +680,22 @@ function deleteUserLogo(id) {
 
 /* ============================================================ выбор шаблона */
 
-function buildSlidesFrom(tpl, mode) {
+function buildSlidesFrom(tpl, mode, season) {
   return tpl.slides.map(s => ({
     id: uid(),
     kind: s.kind,
     data: mode === 'empty' ? emptyData(s.kind, s.data) : sampleData(s.kind, s.data),
     tune: {},
+    look: season ? { season } : {},
   }));
 }
 
 /* Примеры слайдов для превью шаблонов — считаются один раз. */
 const previewSlidesCache = new Map();
-function previewSlides(tpl) {
-  if (!previewSlidesCache.has(tpl.id)) previewSlidesCache.set(tpl.id, buildSlidesFrom(tpl, 'sample'));
-  return previewSlidesCache.get(tpl.id);
+function previewSlides(tpl, season = '') {
+  const key = `${tpl.id}:${season}`;
+  if (!previewSlidesCache.has(key)) previewSlidesCache.set(key, buildSlidesFrom(tpl, 'sample', season));
+  return previewSlidesCache.get(key);
 }
 
 function groupCount(group) {
@@ -736,7 +744,8 @@ function buildGallery() {
         `<div class="well"><div class="stack">${n > 1 ? '<i class="behind b2"></i><i class="behind b1"></i>' : ''}<canvas></canvas></div>` +
         (n > 1 ? `<span class="badge">${slideCountText(n)}</span>` : '') + '</div>' +
         `<span class="t-name"></span><span class="t-desc"></span>` +
-        `<span class="t-meta"><span class="chip">${fmt.label}</span><span class="chip">${tpl.volume}</span></span>`;
+        `<span class="t-meta"><span class="chip">${fmt.label}</span><span class="chip">${tpl.volume}</span>` +
+        (tpl.seasons ? `<span class="chip blue">${Object.keys(SEASONS).length} новогодних оформления</span>` : '') + '</span>';
       tile.querySelector('.t-name').textContent = tpl.name;
       tile.querySelector('.t-desc').textContent = tpl.desc;
       tile.addEventListener('click', () => openTemplate(tpl.id));
@@ -767,7 +776,7 @@ function paintTiles(tiles = [...el.gallery.querySelectorAll('.tpl-tile')]) {
 function openTemplate(id) {
   const tpl = templateById(id);
   if (!tpl) return;
-  state.preview = { tpl, slides: previewSlides(tpl), index: 0 };
+  state.preview = { tpl, slides: previewSlides(tpl), index: 0, season: '' };
   const fmt = FORMATS[KINDS[tpl.slides[0].kind].format];
   const groupName = (GROUPS.find(g => g[0] === tpl.group) || [])[1] || '';
   el.tplChips.innerHTML = '';
@@ -802,11 +811,38 @@ function openTemplate(id) {
     b.addEventListener('click', () => { state.preview.index = i; paintTemplatePreview(); });
     el.tplStrip.appendChild(b);
   });
+  el.tplSeason.hidden = !tpl.seasons;
+  if (tpl.seasons) buildPreviewSeasons();
   el.tplStrip.hidden = state.preview.slides.length < 2;
   el.tplFromText.hidden = !tpl.importer;
   el.tplModal.hidden = false;
   paintTemplatePreview(true);
   el.tplUse.focus();
+}
+
+/* Ряд кнопок с новогодними темами; возвращает выбор через onPick. */
+function seasonSeg(row, current, onPick) {
+  row.innerHTML = '';
+  for (const [id, name] of SEASON_CHOICES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = name;
+    b.classList.toggle('on', id === current);
+    b.setAttribute('aria-pressed', String(id === current));
+    b.addEventListener('click', () => onPick(id));
+    row.appendChild(b);
+  }
+}
+
+/* Переключатель новогоднего оформления в окне шаблона: перерисовывает превью всей карусели. */
+function buildPreviewSeasons() {
+  const p = state.preview;
+  seasonSeg(el.tplSeasonSeg, p.season, id => {
+    p.season = id;
+    p.slides = previewSlides(p.tpl, id);
+    buildPreviewSeasons();
+    paintTemplatePreview(true);
+  });
 }
 
 function paintTemplatePreview(withStrip = false) {
@@ -925,10 +961,10 @@ function buildDrafts() {
 
 /* ================================================================= редактор */
 
-function startDraft(tpl, mode) {
+function startDraft(tpl, mode, season = '') {
   const draft = {
     id: uid(), templateId: tpl.id, name: tpl.name, mode,
-    updatedAt: Date.now(), slides: buildSlidesFrom(tpl, mode),
+    updatedAt: Date.now(), slides: buildSlidesFrom(tpl, mode, season),
     collab: normalizeCollab(null),
   };
   closeTemplate();
@@ -1099,7 +1135,10 @@ function insertSlide(kind) {
   const tpl = templateOf(d);
   if (d.slides.length >= tpl.max) { say(`В этом шаблоне до ${slideCountText(tpl.max)}`); return; }
   pushUndo();
-  const slide = { id: uid(), kind, data: d.mode === 'empty' ? emptyData(kind) : sampleData(kind), tune: {} };
+  const slide = { id: uid(), kind, data: d.mode === 'empty' ? emptyData(kind) : sampleData(kind), tune: {}, look: {} };
+  // новый слайд — в том же новогоднем оформлении, что и текущий
+  const season = d.slides[state.current] && (d.slides[state.current].look || {}).season;
+  if (season) slide.look.season = season;
   d.slides.splice(state.current + 1, 0, slide);
   state.current += 1;
   el.addMenu.hidden = true;
@@ -2191,6 +2230,7 @@ function fmtClear() {
 const LOOK_ELEMENTS = [
   ['sub', 'Подзаголовок'], ['counter', 'Счётчик и прогресс'], ['meta', 'Подписи: дата, источник, ник'],
   ['decor', 'Декор: дуги и узоры'], ['cta', 'Кнопка'], ['avatar', 'Аватар'], ['hero', 'Имя и вуз'],
+  ['season', 'Новогодний декор'],
 ];
 const LOGO_CHOICES = [['auto', 'По макету'], ['none', 'Скрыть'], ['free', 'В свободный угол'], ['tl', '↖'], ['tr', '↗'], ['bl', '↙'], ['br', '↘']];
 let lookScratch = null;
@@ -2221,7 +2261,7 @@ function buildLook() {
   reset.type = 'button';
   reset.className = 'btn btn-ghost btn-sm';
   reset.textContent = 'Как в макете';
-  reset.addEventListener('click', () => { pushUndo(); slide.look = {}; buildLook(); changed(); });
+  reset.addEventListener('click', () => { pushUndo(); slide.look = look.season ? { season: look.season } : {}; buildLook(); changed(); });
   head.appendChild(reset);
   el.look.appendChild(head);
 
@@ -2272,12 +2312,29 @@ function buildLook() {
     g.appendChild(row);
   };
 
+  // новогоднее оформление — сразу на всю карусель
+  if (templateOf(state.draft).seasons) {
+    const g = group('Новогоднее оформление', 'Меняется на всех слайдах сразу. Убрать декор на одном слайде — ниже, в «Показывать»');
+    const row = document.createElement('div');
+    row.className = 'seg look-seg season-seg';
+    g.insertBefore(row, g.querySelector('.hint'));
+    seasonSeg(row, SEASONS[look.season] ? look.season : '', id => {
+      pushUndo();
+      for (const s of state.draft.slides) {
+        s.look = s.look || {};
+        if (id) s.look.season = id; else delete s.look.season;
+      }
+      buildLook();
+      changed();
+    });
+  }
+
   // фон — у обложек, по палитре брендбука
   if (def.bg) {
     const g = group('Фон');
     const opts = [['auto', 'По макету'], ...COVER_BG_CHOICES];
     swatchRow(g, opts, look.bg || 'auto',
-      v => `background:${(SURFACES[v === 'auto' ? def.bg : v]).bg}`,
+      v => `background:${(SURFACES[v === 'auto' ? (SEASONS[look.season] ? SEASONS[look.season].quote : def.bg) : v]).bg}`,
       v => set('bg', v));
   }
 
@@ -2298,7 +2355,7 @@ function buildLook() {
     const full = has.has('place');
     const g = group(full ? 'Расположение текста' : 'Выравнивание текста',
       full ? 'Где стоит текстовый блок и как выровнены строки. Поля и безопасные зоны соблюдаются' : 'Как выровнены строки заголовка и текста');
-    const probe = renderSlide(lookScratch.getContext('2d'), Object.assign({}, slide, { look: {} }), state.current, state.draft.slides, templateOf(state.draft), { media: state.media[slide.id] || {} });
+    const probe = renderSlide(lookScratch.getContext('2d'), Object.assign({}, slide, { look: look.season ? { season: look.season } : {} }), state.current, state.draft.slides, templateOf(state.draft), { media: state.media[slide.id] || {} });
     const cur = (full ? (look.vpos || probe.place[0]) : '') + (look.align || probe.place[probe.place.length - 1]);
     const grid = document.createElement('div');
     grid.className = 'place-grid' + (full ? '' : ' one-row');
@@ -3277,6 +3334,7 @@ const HELP = `
 <ul>
 <li>Блок <b>Оформление</b> под полями: фон обложки из палитры брендбука (текст сам становится Ink или белым), логотип edubridge — по макету, скрыть или в угол (<b>«В свободный угол»</b> сам найдёт место, где логотип ничего не накроет).</li>
 <li><b>Расположение текста</b> — сетка 3×3: блок вверх, по центру или вниз, строки по левому краю, по центру или по правому. В макетах, где текст привязан к фото или таблице, — только выравнивание строк.</li>
+<li><b>Новогоднее оформление</b> в «Истории студента»: «Снегопад», «Гирлянда» или «Ёлка» — сразу на всю карусель. Выбирается в окне шаблона или здесь.</li>
 <li>Плашку можно скрыть, переписать и перекрасить. Галочками в «Показывать» убираются подзаголовок, счётчик, подписи, декор и кнопки.</li>
 <li>У каждого заголовка есть поле <b>«Подзаголовок — по желанию»</b>. <b>Применить ко всем слайдам</b> переносит оформление на весь материал.</li>
 </ul>
@@ -3338,8 +3396,8 @@ function wireEvents() {
   // выбор шаблона
   el.tplClose.addEventListener('click', closeTemplate);
   el.tplModal.addEventListener('click', e => { if (e.target === el.tplModal) closeTemplate(); });
-  el.tplUse.addEventListener('click', () => startDraft(state.preview.tpl, 'sample'));
-  el.tplEmpty.addEventListener('click', () => startDraft(state.preview.tpl, 'empty'));
+  el.tplUse.addEventListener('click', () => startDraft(state.preview.tpl, 'sample', state.preview.season));
+  el.tplEmpty.addEventListener('click', () => startDraft(state.preview.tpl, 'empty', state.preview.season));
   el.tplFromText.addEventListener('click', () => { startDraft(state.preview.tpl, 'sample'); openImport(); });
   el.btnImport.addEventListener('click', openImport);
   el.importCancel.addEventListener('click', () => { el.importModal.hidden = true; });
@@ -3434,7 +3492,7 @@ function wireEvents() {
         paintTemplatePreview();
       } else if (e.key === 'Enter' && !e.target.closest('button')) {
         e.preventDefault();
-        startDraft(p.tpl, 'sample');
+        startDraft(p.tpl, 'sample', p.season);
       }
       return;
     }

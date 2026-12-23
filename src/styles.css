@@ -264,6 +264,9 @@ h1, h2, h3, p { margin: 0; }
   box-shadow: 0 0 0 1px var(--line); line-height: 0;
 }
 .tpl-strip button.on { box-shadow: 0 0 0 3px var(--blue); }
+.tpl-season { display: grid; gap: 8px; }
+.tpl-season .flabel { font-weight: 700; font-size: 14px; }
+.tpl-season .look-seg, .season-seg { border-radius: 24px; }
 .tpl-strip canvas { border-radius: 8px; display: block; }
 .tpl-info { display: flex; flex-direction: column; gap: 16px; padding: 12px 8px 4px 0; min-width: 0; }
 .tpl-info h2 { font: 600 34px/1.08 EBUnbounded, EBOnest, sans-serif; letter-spacing: -0.03em; }

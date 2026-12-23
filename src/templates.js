@@ -244,11 +244,12 @@ const LIGHT_SURFACE_CHOICES = SURFACE_CHOICES.slice(0, 3);
 
 /* Верхняя строка универсального слайда: плашка рубрики (с флагами) слева, счётчик справа. Возвращает её высоту. */
 function topRow(ctx, env, d, sf) {
+  const y = env.topY;
   let h = 0;
   if (d.showPill !== false && env.rubric) {
-    h = env.pill(80, 80, env.rubric, sf.surface, { text: d.pill || undefined }).h;
+    h = env.pill(80, y, env.rubric, sf.surface, { text: d.pill || undefined }).h;
   } else if (env.flags.length) {
-    env.drawFlags(80, 80, 66);
+    env.drawFlags(80, y, 66);
     h = 66;
   }
   const counter = counterText(env);
@@ -256,7 +257,7 @@ function topRow(ctx, env, d, sf) {
     const st = S('onest', 500, 30, 1);
     const tw = textWidth(ctx, counter, st);
     const rowH = Math.max(h, 30);
-    drawLine(ctx, counter, 1000 - tw, 80 + (rowH - 30) / 2, st, { color: sf.sub });
+    drawLine(ctx, counter, 1000 - tw, y + (rowH - 30) / 2, st, { color: sf.sub });
     h = rowH;
   }
   return h;
@@ -264,6 +265,8 @@ function topRow(ctx, env, d, sf) {
 
 /* Нижняя строка универсального слайда: логотип (с партнёрами) и прогресс карусели. */
 function bottomRow(ctx, env, sf) {
+  // в «Снегопаде» логотип и прогресс стоят на белом сугробе
+  if (env.deco && env.season.footSurface) sf = SURFACES[env.season.footSurface];
   const y = env.H - 80 - 44;
   const lw = env.logo(80, y, 44, sf.logo, 'left', 760);
   if (env.total > 1 && env.show('counter')) {
@@ -354,6 +357,7 @@ KINDS.storyCover = {
   name: 'Обложка истории',
   format: 'post',
   subtitle: 'title',
+  season: true,
   tune: { title: 'Цитата-заголовок' },
   fields: [
     { key: 'photo', type: 'media', label: 'Портрет героя', video: true, hint: 'Портрет 4:5: глаза на верхней трети, низ кадра — под текст' },
@@ -363,37 +367,69 @@ KINDS.storyCover = {
   ],
   draw(ctx, d, env) {
     const { W, H } = env;
+    if (env.season && env.season.id === 'tree') { drawStoryCard(ctx, d, env); return; }
     env.photo('photo', 0, 0, W, H, { placeholder: HATCH_DARK });
+    // новогодняя тема: верхняя строка ниже гирлянды, текст выше сугроба, затемнение в цвет темы
+    const top = env.topY;
+    const snow = env.deco && env.season.id === 'snow';
+    const shade = env.season ? env.season.shade : C.ink;
     const P = env.place('bl');
     const title = titled(ctx, env, d, layoutText(ctx, d.title, env.t('title', S('unb', 600, 72, 1.1, -0.03)), 920), 920);
     env.lines(title, 2, 'Цитата-заголовок');
     const heroH = d.hero ? 36 + 32 : 0;
     const logoY = H - 80 - 44;
-    const bottom = env.logoWidth(44) ? logoY - 32 : H - 80;
-    const y = P.y(80 + 64 + 48, bottom, heroH + title.h);
+    const bottom = snow ? logoY - 32 - env.season.foot : env.logoWidth(44) ? logoY - 32 : H - 80;
+    const y = P.y(top + 64 + 48, bottom, heroH + title.h);
     // затемнение — там, где текст: снизу (как в макете), сверху или по центру
     const blockMid = y + (heroH + title.h) / 2;
-    if (P.row === 'b') fillVGradient(ctx, 0, H - 760, W, 760, [[0, 'rgba(18,20,24,0)'], [1, 'rgba(18,20,24,0.88)']]);
-    else if (P.row === 't') fillVGradient(ctx, 0, 0, W, Math.min(H, y + heroH + title.h + 260), [[0, 'rgba(18,20,24,0.88)'], [0.6, 'rgba(18,20,24,0.6)'], [1, 'rgba(18,20,24,0)']]);
-    else fillVGradient(ctx, 0, blockMid - 520, W, 1040, [[0, 'rgba(18,20,24,0)'], [0.5, 'rgba(18,20,24,0.8)'], [1, 'rgba(18,20,24,0)']]);
-    if (P.row !== 'b') fillVGradient(ctx, 0, H - 260, W, 260, [[0, 'rgba(18,20,24,0)'], [1, 'rgba(18,20,24,0.6)']]);
-    env.pill(80, 80, 'stories', 'photo', { text: d.pill });
+    if (P.row === 'b') fillVGradient(ctx, 0, H - 760, W, 760, [[0, rgba(shade, 0)], [1, rgba(shade, 0.88)]]);
+    else if (P.row === 't') fillVGradient(ctx, 0, 0, W, Math.min(H, y + heroH + title.h + 260), [[0, rgba(shade, 0.88)], [0.6, rgba(shade, 0.6)], [1, rgba(shade, 0)]]);
+    else fillVGradient(ctx, 0, blockMid - 520, W, 1040, [[0, rgba(shade, 0)], [0.5, rgba(shade, 0.8)], [1, rgba(shade, 0)]]);
+    if (P.row !== 'b') fillVGradient(ctx, 0, H - 260, W, 260, [[0, rgba(shade, 0)], [1, rgba(shade, 0.6)]]);
+    drawSeasonCover(ctx, env, [[60, y - 24, 960, heroH + title.h + 48], [60, 60, 300, 110], [900, 60, 120, 70]]);
+    env.pill(80, top, 'stories', 'photo', { text: d.pill });
     const counter = counterText(env);
     if (counter) {
       const st = S('onest', 500, 30, 1);
-      drawLine(ctx, counter, 1000 - textWidth(ctx, counter, st), 80, st, { color: C.white });
+      drawLine(ctx, counter, 1000 - textWidth(ctx, counter, st), top, st, { color: C.white });
     }
-    env.logo(80, logoY, 44, 'monoWhite', 'left', 920);
+    env.logo(80, logoY, 44, snow ? 'main' : 'monoWhite', 'left', 920);
     placedLine(ctx, P, d.hero, 80, 920, y, S('onest', 600, 36, 1), { color: C.lime });
     title.draw(ctx, 80, y + heroH, P.opts(920, { color: C.white }));
   },
 };
+
+/* Обложка истории в теме «Ёлка» — открытка: портрет в арке, текст под ней на Sky Tint. */
+function drawStoryCard(ctx, d, env) {
+  const { W, H } = env;
+  const th = SURFACES.skyTint;
+  fillRect(ctx, 0, 0, W, H, th.bg);
+  env.bgColor = th.bg;
+  const P = env.place('l');
+  const title = titled(ctx, env, d, layoutText(ctx, d.title, env.t('title', S('unb', 600, 72, 1.1, -0.03)), 920), 920);
+  env.lines(title, 2, 'Цитата-заголовок');
+  const heroH = d.hero ? 36 + 28 : 0;
+  const logoY = H - 80 - 44;
+  const y = (env.logoWidth(44) ? logoY - 40 : H - 80) - heroH - title.h;
+  env.minSpace(y - 56 - 80, 480, 'Портрету мало места — сократи заголовок');
+  drawSeasonArch(ctx, env, 80, Math.max(560, y - 56));
+  env.pill(80, 80, 'stories', 'light', { text: d.pill, bg: C.blue, color: C.white });
+  const counter = counterText(env);
+  if (counter) {
+    const st = S('onest', 500, 30, 1);
+    drawLine(ctx, counter, 1000 - textWidth(ctx, counter, st), 80, st, { color: th.sub });
+  }
+  placedLine(ctx, P, d.hero, 80, 920, y, S('onest', 600, 36, 1), { color: C.blue });
+  title.draw(ctx, 80, y + heroH, P.opts(920, { color: C.ink }));
+  env.logo(80, logoY, 44, th.logo, 'left', 920);
+}
 
 /* ------------------------------------ Пост · История студента · внутренний */
 KINDS.storyInner = {
   name: 'Вопрос и ответ',
   format: 'post',
   subtitle: 'question',
+  season: true,
   tune: { title: 'Вопрос', body: 'Ответ' },
   fields: [
     { key: 'avatar', type: 'media', label: 'Аватар героя', hint: 'Круг 96 px' },
@@ -404,7 +440,10 @@ KINDS.storyInner = {
   ],
   draw(ctx, d, env) {
     const { W, H } = env;
-    fillRect(ctx, 0, 0, W, H, C.paper);
+    const sf = SURFACES[env.season ? env.season.page : 'paper'];
+    fillRect(ctx, 0, 0, W, H, sf.bg);
+    if (env.season) env.bgColor = sf.bg;
+    const top = env.topY;
     // верхняя строка: аватар, герой (можно в несколько строк), флаги, счётчик — аватар и героя можно скрыть
     const showAv = env.show('avatar');
     const counter = counterText(env);
@@ -415,22 +454,24 @@ KINDS.storyInner = {
       hero = layoutText(ctx, String(d.hero).trim(), S('onest', 600, 32, multi ? 1.25 : 1), 920 - (showAv ? 120 : 0) - cw);
     }
     const rowH = Math.max(showAv ? 96 : 0, hero ? hero.h : 0, env.flags.length ? 44 : 0, counter ? 30 : 0);
-    if (showAv) env.photo('avatar', 80, 80 + (rowH - 96) / 2, 96, 96, { shape: 'circle', placeholder: [C.mistDark, C.mist, 3, 18] });
+    if (showAv) env.photo('avatar', 80, top + (rowH - 96) / 2, 96, 96, { shape: 'circle', placeholder: [C.mistDark, C.mist, 3, 18] });
     let hx = 80 + (showAv ? 96 + 24 : 0);
-    if (hero) { hero.draw(ctx, hx, 80 + (rowH - hero.h) / 2, { color: C.ink }); hx += hero.maxW + 20; }
-    env.drawFlags(hx, 80 + (rowH - 44) / 2, 44);
-    if (counter) drawLine(ctx, counter, 1000 - textWidth(ctx, counter, S('onest', 500, 30, 1)), 80 + (rowH - 30) / 2, S('onest', 500, 30, 1), { color: C.slate });
-    let y = 80 + (rowH ? rowH + 40 : 0);
+    if (hero) { hero.draw(ctx, hx, top + (rowH - hero.h) / 2, { color: sf.text }); hx += hero.maxW + 20; }
+    env.drawFlags(hx, top + (rowH - 44) / 2, 44);
+    if (counter) drawLine(ctx, counter, 1000 - textWidth(ctx, counter, S('onest', 500, 30, 1)), top + (rowH - 30) / 2, S('onest', 500, 30, 1), { color: sf.sub });
+    let y = top + (rowH ? rowH + 40 : 0);
     const P = env.place('l');
     const q = titled(ctx, env, d, layoutText(ctx, d.question, env.t('title', S('onest', 700, 60, 1.12, -0.02)), 920), 920);
     env.lines(q, 4, 'Вопрос');
-    q.draw(ctx, 80, y, P.opts(920, { color: C.blue, subColor: C.slate }));
-    y += q.h + 40;
     const a = layoutText(ctx, d.answer, env.t('body', S('onest', 400, 38, 1.42)), 920);
     env.lines(a, 99, 'Ответ');
-    a.draw(ctx, 80, y, P.opts(920, { color: C.ink }));
+    const textBottom = y + q.h + 40 + a.h;
+    drawSeason(ctx, env, sf, { avoid: [[60, top - 20, 960, textBottom - top + 50]], textBottom, foot: H - 80 - 44, photo: Boolean(env.media('photo')) });
+    q.draw(ctx, 80, y, P.opts(920, { color: env.season ? env.season.question : C.blue, subColor: sf.sub }));
+    y += q.h + 40;
+    a.draw(ctx, 80, y, P.opts(920, { color: sf.text }));
     y += a.h;
-    const footY = bottomRow(ctx, env, SURFACES.paper);
+    const footY = bottomRow(ctx, env, sf) - env.footGap;
     if (!photoBand(env, y + 40, footY - 40)) env.fits(y, footY - 40, 'Ответ не помещается — сократи текст или уменьши кегль');
   },
 };
@@ -440,6 +481,7 @@ KINDS.quote = {
   name: 'Цитата героя',
   format: 'post',
   bg: 'sky',
+  season: true,
   tune: { title: 'Цитата' },
   fields: [
     { key: 'quote', type: 'textarea', label: 'Цитата', hint: 'До 5 строк, без кавычек — кавычка уже в макете', sample: 'Я поступила не потому, что была лучшей, а потому что была честной в эссе' },
@@ -451,24 +493,31 @@ KINDS.quote = {
   draw(ctx, d, env) {
     const { W, H } = env;
     const th = env.cover();
+    const q = layoutText(ctx, d.quote, env.t('title', S('unb', 600, 70, 1.15, -0.03)), 920);
+    const topY = env.topY;
+    if (env.season) {
+      const mid = (topY + 120 + H - 80 - 120) / 2;
+      drawSeason(ctx, env, th, { quote: true, avoid: [[60, topY - 20, env.hasCollab || env.flags.length ? 960 : 200, 160], [60, mid - q.h / 2 - 60, 960, q.h + 120]], textBottom: mid + q.h / 2 + 20, foot: H - 80 - 120, photo: Boolean(env.media('photo')) });
+    }
     const markColor = th.bg === C.blue ? C.white : th.bg === C.ink ? C.lime : th.accent === C.ink ? C.ink : C.blue;
     const qw = env.show('decor') ? textWidth(ctx, '«', S('unb', 600, 200, 0.6)) : 0;
-    if (qw) drawLine(ctx, '«', 80, 80, S('unb', 600, 200, 0.6), { color: markColor });
+    if (qw) drawLine(ctx, '«', 80, topY, S('unb', 600, 200, 0.6), { color: markColor });
     const qx = qw ? 80 + qw + 24 : 80;
-    const qfw = env.drawFlags(qx, 80 + 16, 88);
-    env.collab(1000, 80 + 38, 44, th.logo, 'right', 1000 - qx - (qfw ? qfw + 40 : 16));
+    const qfw = env.drawFlags(qx, topY + 16, 88);
+    env.collab(1000, topY + 38, 44, th.logo, 'right', 1000 - qx - (qfw ? qfw + 40 : 16));
+    // сугроб белый — подпись на нём всегда Ink
+    const nameColor = env.deco && env.season.id === 'snow' ? C.ink : th.text;
     const showAv = env.show('avatar');
     const showHero = (d.name || d.meta) && env.show('hero');
     const rowY = showAv || showHero ? H - 80 - 120 : H - 80 + 40;
     if (showAv) env.photo('avatar', 80, rowY, 120, 120, { shape: 'circle', placeholder: ['#8A909C', '#A7ACB6', 3, 18] });
     const tx = showAv ? 80 + 120 + 28 : 80;
     if (showHero) {
-      drawLine(ctx, d.name, tx, rowY + 22, S('onest', 700, 36, 1), { color: th.text });
-      drawLine(ctx, d.meta, tx, rowY + 22 + 36 + 10, S('onest', 500, 30, 1), { color: th.text });
+      drawLine(ctx, d.name, tx, rowY + 22, S('onest', 700, 36, 1), { color: nameColor });
+      drawLine(ctx, d.meta, tx, rowY + 22 + 36 + 10, S('onest', 500, 30, 1), { color: nameColor });
     }
-    const q = layoutText(ctx, d.quote, env.t('title', S('unb', 600, 70, 1.15, -0.03)), 920);
     env.lines(q, 5, 'Цитата');
-    const top = 80 + 120;
+    const top = topY + 120;
     const P = env.place('ml');
     if (env.media('photo')) {
       q.draw(ctx, 80, top, P.opts(920, { color: th.title }));
@@ -605,6 +654,7 @@ KINDS.textSlide = {
   name: 'Текст',
   format: 'post',
   subtitle: 'title',
+  season: true,
   tune: { title: 'Заголовок', body: 'Текст' },
   fields: [
     { key: 'bg', type: 'select', label: 'Фон', options: SURFACE_CHOICES, sample: 'paper' },
@@ -615,23 +665,31 @@ KINDS.textSlide = {
     optPhoto(),
   ],
   draw(ctx, d, env) {
-    const sf = SURFACES[d.bg] || SURFACES.paper;
+    // новогодняя тема красит слайд, пока фон не выбран вручную
+    const auto = env.season && (!d.bg || d.bg === 'paper');
+    const sf = SURFACES[auto ? env.season.page : d.bg] || SURFACES.paper;
     const { W, H } = env;
     fillRect(ctx, 0, 0, W, H, sf.bg);
+    if (env.season) env.bgColor = sf.bg;
+    const body = layoutBody(ctx, d.body, env.t('body', S('onest', 400, 38, 1.42)), 920);
+    const title = d.title ? titled(ctx, env, d, layoutText(ctx, d.title, env.t('title', S('onest', 800, 72, 1.1, -0.02)), 920), 920) : null;
+    if (env.season) {
+      const top = env.topY;
+      const textBottom = top + 64 + 48 + (title ? title.h + 40 : 0) + body.h;
+      drawSeason(ctx, env, sf, { avoid: [[60, top - 20, 960, textBottom - top + 50]], textBottom, foot: H - 80 - 44, photo: Boolean(env.media('photo')) });
+    }
     const th = topRow(ctx, env, d, sf);
     const P = env.place('l');
-    let y = 80 + (th ? th + 48 : 0);
-    if (d.title) {
-      const title = titled(ctx, env, d, layoutText(ctx, d.title, env.t('title', S('onest', 800, 72, 1.1, -0.02)), 920), 920);
+    let y = env.topY + (th ? th + 48 : 0);
+    if (title) {
       env.lines(title, 3, 'Заголовок');
       title.draw(ctx, 80, y, P.opts(920, { color: sf.title, subColor: sf.sub }));
       y += title.h + 40;
     }
-    const body = layoutBody(ctx, d.body, env.t('body', S('onest', 400, 38, 1.42)), 920);
     if (body.tooWide) env.warn('Слово в тексте не помещается по ширине');
     body.draw(ctx, 80, y, sf.text, sf.marker, P.opts(920));
     y += body.h;
-    const footY = bottomRow(ctx, env, sf);
+    const footY = bottomRow(ctx, env, sf) - env.footGap;
     if (!photoBand(env, y + 40, footY - 40)) env.fits(y, footY - 40, 'Текст не помещается — сократи его или уменьши кегль');
   },
 };
@@ -2614,6 +2672,7 @@ const TEMPLATES = [
       { kind: 'storyInner', data: { question: 'Твой совет тем, кто поступает сейчас?', answer: 'Начинай за год и подавайся в 8–12 вузов. Отказ — это итог конкурса, а не оценка тебя.' } },
     ],
     allowed: ['storyCover', 'storyInner', 'quote', 'textSlide'], max: MAX_SLIDES,
+    seasons: true,
   },
   {
     id: 'uni', group: 'post', rubric: 'uni', name: 'Профиль университета',

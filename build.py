@@ -184,6 +184,7 @@ def main() -> int:
         "__FAVICON__": favicon_url,
         "__APPLE_TOUCH_ICON__": apple_icon_url,
         "__RENDER_JS__": (SRC / "render.js").read_text(encoding="utf-8"),
+        "__SEASON_JS__": (SRC / "season.js").read_text(encoding="utf-8"),
         "__TEMPLATES_JS__": (SRC / "templates.js").read_text(encoding="utf-8"),
         "__APP_JS__": (SRC / "app.js").read_text(encoding="utf-8"),
     }
