@@ -40,7 +40,7 @@ chosen so that none of them produce warnings.
 
 `build.py` is plain string templating: `src/index.template.html` gets
 `__FONT_FACES__`, `__CSS__`, `__ASSETS_JS__`, `__RENDER_JS__`,
-`__TEMPLATES_JS__`, `__APP_JS__`, `__FAVICON__`, `__APPLE_TOUCH_ICON__`
+`__SEASON_JS__`, `__TEMPLATES_JS__`, `__APP_JS__`, `__FAVICON__`, `__APPLE_TOUCH_ICON__`
 replaced, and the build fails if a token is missing from the template.
 `__ASSETS_JS__` defines five globals:
 
@@ -64,7 +64,7 @@ Fonts are embedded as `@font-face` families `EBOnest` (400–800) and
 shadow them. Unbounded has no Kazakh-specific letters; `fontString()` always
 lists Onest after Unbounded so the browser falls back per glyph.
 
-Runtime is three classic scripts sharing globals (no modules):
+Runtime is four classic scripts sharing globals (no modules):
 
 - **`src/render.js`** — canvas primitives only: palette `C`, text styles and
   `layoutText()` (word wrap with glue words, numbers glued to the next word,
@@ -78,6 +78,16 @@ Runtime is three classic scripts sharing globals (no modules):
   partner logos tinted to Ink/white through a cached offscreen canvas in
   `tintedLogo()`). It knows nothing about templates or the DOM beyond
   `Image`/`HTMLVideoElement`.
+- **`src/season.js`** — New Year themes (`SEASONS`: `snow`, `lights`, `tree`)
+  for templates with `seasons: true` (the student story) and kinds with
+  `season: true`. The theme id lives in `look.season` of every slide (the UI
+  sets it on the whole carousel; hiding element `season` keeps the colors but
+  drops the ornaments). `env.season` is the theme or null, `env.deco` says
+  whether to draw ornaments, `env.topY` / `env.footGap` shift the top row and
+  reserve space above the footer. `drawSeason()` runs after the background and
+  before the text and takes `avoid` rects so ornaments never cross text.
+  Drawings are seeded by slide index; the drift and the wire are continuous
+  across neighbouring slides.
 - **`src/templates.js`** — the single source of truth for layouts.
   `KINDS` maps a slide type to `{ name, format, fields, tune, draw }`.
   `fields` drives the form (types: `text`, `textarea`, `select`, `toggle`,
