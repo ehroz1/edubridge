@@ -79,13 +79,14 @@ Runtime is four classic scripts sharing globals (no modules):
   `tintedLogo()`). It knows nothing about templates or the DOM beyond
   `Image`/`HTMLVideoElement`.
 - **`src/season.js`** — New Year themes (`SEASONS`: `snow`, `lights`, `tree`)
-  for templates with `seasons: true` (the student story) and kinds with
-  `season: true`. The theme id lives in `look.season` of every slide (the UI
+  for templates with `seasons: true` (the student story, the article repost Story) and kinds with
+  `season: true` (`seasonBg` picks which `SEASONS` surface key a cover uses). The theme id lives in `look.season` of every slide (the UI
   sets it on the whole carousel; hiding element `season` keeps the colors but
   drops the ornaments). `env.season` is the theme or null, `env.deco` says
   whether to draw ornaments, `env.topY` / `env.footGap` shift the top row and
   reserve space above the footer. `drawSeason()` runs after the background and
   before the text and takes `avoid` rects so ornaments never cross text.
+  Stories use `drawSeasonStory()` (under the card) and `drawSeasonCard()` (over its edge).
   Drawings are seeded by slide index; the drift and the wire are continuous
   across neighbouring slides.
 - **`src/templates.js`** — the single source of truth for layouts.
