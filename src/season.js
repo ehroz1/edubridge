@@ -128,12 +128,12 @@ function drawSnowfall(ctx, W, bottom, seed, o = {}) {
  * границе слайдов совпадает, и с каждым слайдом снега чуть больше.
  * bump — насколько поднять середину (под аватар и подпись на цитате).
  */
-function drawDrift(ctx, env, back, front, bump = 0) {
+function drawDrift(ctx, env, back, front, bump = 0, rise = 0) {
   const { W, H } = env;
   const line = (x, base, amp, phase) => {
     const gx = env.index * W + x;
     const lift = bump * smooth(x / 240) * smooth((W - x) / 420);
-    return H - base - lift - Math.min(26, gx / W * 4) - amp * (Math.sin(gx / 210 + phase) * 0.7 + Math.sin(gx / 97 + phase * 2) * 0.3);
+    return H - base - rise - lift - Math.min(26, gx / W * 4) - amp * (Math.sin(gx / 210 + phase) * 0.7 + Math.sin(gx / 97 + phase * 2) * 0.3);
   };
   for (const [base, amp, phase, color] of [[206, 30, 2.1, back], [180, 20, 0.4, front]]) {
     ctx.beginPath();
@@ -147,7 +147,7 @@ function drawDrift(ctx, env, back, front, bump = 0) {
 }
 
 /* Дальний лес за сугробом: силуэты елей группами у краёв, середина пустая. */
-function drawForest(ctx, env, color) {
+function drawForest(ctx, env, color, rise = 0) {
   const { W, H } = env;
   const rnd = seeded(env.index + 5);
   const left = 3 + Math.floor(rnd() * 2), right = 3 + Math.floor(rnd() * 2);
@@ -156,7 +156,7 @@ function drawForest(ctx, env, color) {
   for (let i = 0; i < right; i++) xs.push([W - 60 - i * 82 - rnd() * 24, 0.94 - i * 0.18]);
   ctx.fillStyle = color;
   for (const [x, k] of xs) {
-    const h = (150 + rnd() * 50) * k, base = H - 165, top = base - 40 - h;
+    const h = (150 + rnd() * 50) * k, base = H - 165 - rise, top = base - 40 - h;
     ctx.beginPath();
     for (let t = 0; t < 4; t++) {
       const y1 = top + h * t * 0.2, y2 = top + h * (0.4 + t * 0.2), hw = h * (0.13 + t * 0.065);
@@ -420,4 +420,73 @@ function drawSeasonArch(ctx, env, top, bottom) {
   drawBauble(ctx, x + 104, bottom - 26, 30, C.lime);
   drawBauble(ctx, x + w + 34, bottom - 34, 40, C.lime, 0, C.ink);
   drawBauble(ctx, x + w - 34, bottom - 20, 24, C.coral);
+}
+
+/* Снежная шапка на верхнем крае карточки: ровный верх, снизу — мягкие наплывы разной длины. */
+function drawSnowCap(ctx, x, y, w, seed) {
+  const rnd = seeded(seed + 17);
+  const n = 7, step = (w + 28) / n, left = x - 14, right = x + w + 14;
+  ctx.beginPath();
+  ctx.moveTo(left, y + 34);
+  ctx.bezierCurveTo(left - 6, y - 10, left + 40, y - 30, left + 120, y - 26);
+  ctx.bezierCurveTo(left + w * 0.3, y - 38, left + w * 0.42, y - 18, left + w * 0.55, y - 24);
+  ctx.bezierCurveTo(left + w * 0.7, y - 36, left + w * 0.8, y - 30, right - 90, y - 24);
+  ctx.bezierCurveTo(right - 30, y - 24, right + 6, y - 6, right, y + 34);
+  for (let i = 0; i < n; i++) {
+    const x1 = right - step * i, x2 = x1 - step, drop = y + 34 + 14 + rnd() * 44;
+    ctx.bezierCurveTo(x1 - step * 0.08, drop, x2 + step * 0.32, drop, x2 + step * 0.2, y + 30);
+    ctx.quadraticCurveTo(x2 + step * 0.1, y + 18, x2, y + 34);
+  }
+  ctx.closePath();
+  ctx.fillStyle = C.white;
+  ctx.fill();
+}
+
+/*
+ * Stories с карточкой. Декор стоит и в зонах интерфейса (верх 250, низ 340) —
+ * там нет текста. drawSeasonStory — под карточкой, drawSeasonCard — поверх её
+ * краёв. o: avoid — текст и карточка, bottom — низ кнопки, wide — внизу стоят
+ * логотипы партнёров.
+ */
+function drawSeasonStory(ctx, env, sf, o) {
+  if (!env.season || !env.deco) return;
+  const { W, H } = env;
+  const { avoid, bottom } = o;
+  if (env.season.id === 'snow') {
+    const rise = 64;
+    drawSnowfall(ctx, W, H - 190 - rise, env.index, { avoid, density: 1.2 });
+    if (!o.wide && o.cardBottom < H - 540) drawForest(ctx, env, sf.bg === C.ink ? C.graphite : C.bridgeLight, rise);
+    drawDrift(ctx, env, sf.bg === C.sky ? C.skyTint : C.sky, sf.bg === C.white ? C.skyTint : C.white, 0, rise);
+  } else if (env.season.id === 'lights') {
+    drawBokeh(ctx, W, Math.min(bottom - 60, H - 420), H - 40, env.index, avoid);
+    // гирлянда крупнее, чем в посте: верх Stories частично закрыт шапкой профиля
+    ctx.save();
+    ctx.scale(1.5, 1.5);
+    drawGarland(ctx, W / 1.5, sf.dark ? 1 : 0.35);
+    ctx.restore();
+  } else if (env.season.id === 'tree') {
+    const light = sf.bg === C.white || sf.bg === C.paper ? C.skyTint : C.white;
+    const foot = H - 190, h = Math.min(360, foot - bottom - 40);
+    const tree = !o.wide && h >= 200;
+    drawPaperSnow(ctx, W, 0, H, env.index, avoid.concat(tree ? [[1000 - h * 0.86, foot - h, h * 0.86, h]] : []), light);
+    if (tree) {
+      const grow = env.total > 1 ? env.index / (env.total - 1) : 1;
+      drawArcTree(ctx, 1000 - h * 0.4, foot, h * (0.7 + 0.3 * grow), Math.round(3 + 2 * grow), env.index === env.total - 1);
+    }
+  }
+}
+
+function drawSeasonCard(ctx, env, x, y, w) {
+  if (!env.season || !env.deco) return;
+  if (env.season.id === 'snow') drawSnowCap(ctx, x, y, w, env.index);
+  if (env.season.id !== 'tree') return;
+  // еловый букет на правом верхнем углу карточки
+  const cx = x + w - 6, cy = y + 6;
+  drawSprig(ctx, cx, cy, 300, Math.PI * 0.94, C.sky);
+  drawSprig(ctx, cx, cy, 290, Math.PI * 0.80, C.blue);
+  drawSprig(ctx, cx + 6, cy, 260, Math.PI * 0.62, C.blue);
+  drawSprig(ctx, cx + 10, cy, 210, Math.PI * 0.49, C.sky);
+  drawBauble(ctx, cx - 26, cy + 34, 46, C.coral, 0, C.ink);
+  drawBauble(ctx, cx - 106, cy + 26, 28, C.lime);
+  drawBauble(ctx, cx + 12, cy + 108, 24, C.lime);
 }

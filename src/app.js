@@ -343,7 +343,7 @@ function renderSlide(ctx, slide, index, slides, tpl, opts = {}) {
     },
     /* Тема фона обложки: по макету (def.bg) или выбранная в «Оформлении». Заливает фон. */
     cover(fallback) {
-      const key = SURFACES[look.bg] && def.bg ? look.bg : ((season && season.quote) || def.bg || fallback || 'paper');
+      const key = SURFACES[look.bg] && def.bg ? look.bg : ((season && season[def.seasonBg || 'quote']) || def.bg || fallback || 'paper');
       const th = SURFACES[key];
       fillRect(ctx, 0, 0, src.w, src.h, th.bg);
       env.bgColor = th.bg;
@@ -2334,7 +2334,7 @@ function buildLook() {
     const g = group('Фон');
     const opts = [['auto', 'По макету'], ...COVER_BG_CHOICES];
     swatchRow(g, opts, look.bg || 'auto',
-      v => `background:${(SURFACES[v === 'auto' ? (SEASONS[look.season] ? SEASONS[look.season].quote : def.bg) : v]).bg}`,
+      v => `background:${(SURFACES[v === 'auto' ? (SEASONS[look.season] && def.season ? SEASONS[look.season][def.seasonBg || 'quote'] : def.bg) : v]).bg}`,
       v => set('bg', v));
   }
 
@@ -3334,7 +3334,7 @@ const HELP = `
 <ul>
 <li>Блок <b>Оформление</b> под полями: фон обложки из палитры брендбука (текст сам становится Ink или белым), логотип edubridge — по макету, скрыть или в угол (<b>«В свободный угол»</b> сам найдёт место, где логотип ничего не накроет).</li>
 <li><b>Расположение текста</b> — сетка 3×3: блок вверх, по центру или вниз, строки по левому краю, по центру или по правому. В макетах, где текст привязан к фото или таблице, — только выравнивание строк.</li>
-<li><b>Новогоднее оформление</b> в «Истории студента»: «Снегопад», «Гирлянда» или «Ёлка» — сразу на всю карусель. Выбирается в окне шаблона или здесь.</li>
+<li><b>Новогоднее оформление</b> в «Истории студента» и «Репосте статьи»: «Снегопад», «Гирлянда» или «Ёлка» — сразу на все слайды. Выбирается в окне шаблона или здесь.</li>
 <li>Плашку можно скрыть, переписать и перекрасить. Галочками в «Показывать» убираются подзаголовок, счётчик, подписи, декор и кнопки.</li>
 <li>У каждого заголовка есть поле <b>«Подзаголовок — по желанию»</b>. <b>Применить ко всем слайдам</b> переносит оформление на весь материал.</li>
 </ul>

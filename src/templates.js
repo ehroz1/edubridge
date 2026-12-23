@@ -1553,6 +1553,8 @@ KINDS.storyArticle = {
   name: 'Репост статьи',
   format: 'story',
   bg: 'skyTint',
+  season: true,
+  seasonBg: 'page',
   subtitle: 'title',
   tune: { title: 'Заголовок статьи' },
   fields: [
@@ -1578,12 +1580,21 @@ KINDS.storyArticle = {
     env.minSpace(avail - total, 0, 'Не помещается в безопасную зону Stories');
     const P = env.place('ml');
     let y = P.y(250, 250 + avail, total);
+    const cardY = y + headH;
+    if (env.season) {
+      drawSeasonStory(ctx, env, th, {
+        avoid: [[60, y - 20, 960, headH + 20], [60, cardY - 20, 960, cardH + 40], [(P.col === 'r' ? 1000 - bm.w : (W - bm.w) / 2) - 20, cardY + cardH, bm.w + 40, 48 + bm.h + 20]].concat(reserve ? [[60, H - 340 - 64, 960, 84]] : []),
+        cardBottom: cardY + cardH, bottom: y + total, wide: reserve > 0,
+      });
+    }
+    // цвет надписи темы — пока фон не выбран вручную
+    const themed = env.season && th.bg === SURFACES[env.season.page].bg;
     if (headH) {
       const fw0 = env.flags.length ? flagsRowWidth(env.flags.length, 56) : 0;
       const hw = (fw0 ? fw0 + 20 : 0) + (d.head ? Math.min(920, textWidth(ctx, d.head, headSt)) : 0);
       const hx = P.x(80, 920, hw);
       const fw = env.drawFlags(hx, y, 56);
-      if (d.head) drawLine(ctx, d.head, hx + (fw ? fw + 20 : 0), y + 4, headSt, { color: th.dark ? C.white : th.accent === C.ink ? C.ink : C.blue });
+      if (d.head) drawLine(ctx, d.head, hx + (fw ? fw + 20 : 0), y + 4, headSt, { color: themed ? env.season.question : th.dark ? C.white : th.accent === C.ink ? C.ink : C.blue });
       y += headH;
     }
     ctx.save();
@@ -1592,6 +1603,7 @@ KINDS.storyArticle = {
     fillRect(ctx, 80, y, 920, cardH, th.bg === C.white ? C.paper : C.white);
     env.photo('image', 80, y, 920, 560, { placeholder: HATCH_LIGHT });
     ctx.restore();
+    drawSeasonCard(ctx, env, 80, y, 920);
     title.draw(ctx, 80 + 48, y + 560 + 48, P.opts(920 - 96, { color: C.ink, subColor: C.slate }));
     y += cardH + 48;
     // кнопка по макету — по центру; при выравнивании вправо — справа
@@ -2836,6 +2848,7 @@ const TEMPLATES = [
     structure: 'Надпись → карточка → кнопка',
     volume: 'Серия до 10 Stories',
     slides: [{ kind: 'storyArticle' }],
+    seasons: true,
     allowed: ['storyAnnounce', 'storyPoll', 'storyQuiz', 'storyCountdown', 'storyArticle'], max: MAX_SLIDES,
   },
 
